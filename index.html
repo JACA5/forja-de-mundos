@@ -303,7 +303,14 @@ dialog h3{font-family:'Fraunces',serif;margin-bottom:1rem}
 <div id="toast"></div>
 
 <dialog id="dlgCargar"><h3>Proyectos guardados</h3><div class="lista-proy" id="listaProy"></div>
-<button class="btn" onclick="dlgCargar.close()" style="margin-top:.6rem">Cerrar</button></dialog>
+<h3 style="margin-top:1rem">Archivo de mundo</h3>
+<p class="nota" style="margin-top:0">Un archivo <b>.forja.json</b> guarda el mundo completo (escenas, nodos, fondos y personaje) fuera del navegador. Sirve para respaldarlo, pasarlo a otro equipo o abrir un mundo preparado por el Generador de Presentaciones.</p>
+<div style="display:flex;gap:.5rem;flex-wrap:wrap">
+<button class="btn" onclick="document.getElementById('fMundo').click()">📄 Abrir archivo .json</button>
+<button class="btn" onclick="descargarMundo()">⬇ Descargar este mundo (.json)</button>
+</div>
+<input type="file" id="fMundo" accept=".json,application/json" style="display:none" onchange="abrirArchivoMundo(this)">
+<button class="btn" onclick="dlgCargar.close()" style="margin-top:.8rem">Cerrar</button></dialog>
 
 <dialog id="dlgGuia"><h3>📖 Guía rápida</h3>
 <div class="guia">
@@ -337,6 +344,7 @@ dialog h3{font-family:'Fraunces',serif;margin-bottom:1rem}
 <li>Borrador automático cada edición; al recargar se ofrece recuperarlo. <b>💾 Guardar</b> lo consolida (límite 4.5 MB — mira el indicador inferior).</li>
 <li><b>⬇ Exportar HTML</b>: presentación standalone con todo incluido, lista para compartir.</li>
 <li><b>📦 Paquete .md</b>: guion de producción · <b>📋 Prompts</b>: recetas de imágenes para tu mundo.</li>
+<li><b>📂 Abrir → archivo .json</b>: descarga el mundo como <code>.forja.json</code> o abre uno guardado (también los que prepara el Generador de Presentaciones).</li>
 </ul>
 </div>
 <button class="btn" onclick="dlgGuia.close()" style="margin-top:.8rem">Cerrar</button></dialog>
@@ -910,6 +918,73 @@ async function abrirCargar(){
     document.getElementById('dlgCargar').close()}catch(e){aviso('✕ Error al cargar')}};
    l.appendChild(b)})}
  catch(e){l.innerHTML='<p class="nota" style="color:var(--rojo)">Almacenamiento no disponible aquí.</p>'}}
+/* ================== ARCHIVO DE MUNDO (.forja.json) ==================
+   Formato de intercambio con el Generador de Presentaciones (ver FORMATO.md).
+   Se valida y se limpia todo lo que entra: solo texto, números acotados y
+   medios incrustados (data:image / data:video), nunca direcciones externas. */
+const FORMATO_MUNDO='forja-de-mundos',VERSION_MUNDO=1;
+function slugMundo(nombre){return String(nombre||'mundo').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'mundo'}
+function descargarMundo(){leerCampos();
+ const doc=Object.assign({formato:FORMATO_MUNDO,version:VERSION_MUNDO},JSON.parse(JSON.stringify(P)));
+ descargar(slugMundo(P.nombre)+'.forja.json',JSON.stringify(doc),'application/json');
+ aviso('⬇ Mundo descargado como «'+slugMundo(P.nombre)+'.forja.json»')}
+function validarMundo(o){
+ const txt=(v,max)=>typeof v==='string'?v.slice(0,max):(typeof v==='number'?String(v).slice(0,max):'');
+ const lim=(v,a,b,d)=>{const x=(v===null||v===undefined||v===''||typeof v==='boolean')?NaN:+v;
+  return isFinite(x)?Math.min(b,Math.max(a,x)):d};
+ const hex=v=>typeof v==='string'&&/^#[0-9a-fA-F]{3,8}$/.test(v);
+ const col=v=>hex(v)||(typeof v==='string'&&/^rgba?\([\d.,\s%]+\)$/.test(v));
+ const av=[];
+ const media=(v,campo)=>{if(v===null||v===undefined||v==='')return null;
+  if(typeof v==='string'&&/^data:(image|video)\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(v))return v;
+  av.push(campo+': solo se aceptan imágenes o videos incrustados en el archivo; se quitó');return null};
+ if(!o||typeof o!=='object'||Array.isArray(o))throw new Error('el archivo no contiene un mundo');
+ if(o.formato!==undefined&&o.formato!==FORMATO_MUNDO)throw new Error('no es un archivo de Forja de Mundos');
+ if(o.version!==undefined&&!(lim(o.version,0,1e6,NaN)<=VERSION_MUNDO))
+  throw new Error('el archivo es de una versión más nueva de la Forja ('+txt(o.version,10)+')');
+ const escenas=Array.isArray(o.escenas)?o.escenas:(Array.isArray(o.nodos)?[{fondoImg:o.fondoImg,nodos:o.nodos}]:null);
+ if(!escenas||!escenas.length)throw new Error('el mundo no tiene escenas');
+ if(escenas.length>40)av.push('El archivo trae '+escenas.length+' escenas; se abrieron las primeras 40');
+ const base=proyectoBase(),pal=(o.paleta&&typeof o.paleta==='object')?o.paleta:{};
+ const paleta={...base.paleta};
+ Object.keys(paleta).forEach(k=>{if(k==='n'||k==='av'){if(typeof pal[k]==='string')paleta[k]=pal[k].slice(0,40)}
+  else if(hex(pal[k]))paleta[k]=pal[k]});
+ const p={nombre:txt(o.nombre,80).trim()||'Mundo importado',metafora:txt(o.metafora,400),paleta,
+  avatar:txt(o.avatar,8)||base.avatar,avatarImg:media(o.avatarImg,'Personaje'),avatarImg2:media(o.avatarImg2,'Pose final del personaje'),
+  escenas:escenas.slice(0,40).map((e,ei)=>{e=(e&&typeof e==='object')?e:{};
+   const nodos=Array.isArray(e.nodos)?e.nodos:[];
+   if(nodos.length>5)av.push('Escena '+(ei+1)+': tiene '+nodos.length+' nodos (se recomiendan 5 como máximo)');
+   if(nodos.length>30)av.push('Escena '+(ei+1)+': se abrieron los primeros 30 nodos');
+   const E={fondoImg:media(e.fondoImg,'Fondo de la escena '+(ei+1)),
+    nodos:nodos.slice(0,30).map((n,ni)=>{n=(n&&typeof n==='object')?n:{};
+     const N={nombre:txt(n.nombre,14).toUpperCase()||('NODO '+(ni+1)),x:lim(n.x,0,100,50),y:lim(n.y,0,100,50),
+      pantallas:(Array.isArray(n.pantallas)?n.pantallas:[]).slice(0,10).map(q=>{q=(q&&typeof q==='object')?q:{};
+       return{titulo:txt(q.titulo,140),vinetas:(Array.isArray(q.vinetas)?q.vinetas:[]).slice(0,8).map(v=>txt(v,160)),ancla:txt(q.ancla,200)}})};
+     if(!N.pantallas.length)N.pantallas=[{titulo:'',vinetas:[],ancla:''}];
+     if(n.esc!==undefined&&n.esc!==null)N.esc=lim(n.esc,.5,1.5,1);
+     if(n.tam!==undefined&&n.tam!==null)N.tam=lim(n.tam,.6,1.6,1);
+     return N})};
+   if(e.estilo&&typeof e.estilo==='object'){const st={};
+    ['acento','texto','borde','relleno','brillo'].forEach(k=>{if(col(e.estilo[k]))st[k]=e.estilo[k]});E.estilo=st}
+   if(e.viajeroIni&&typeof e.viajeroIni==='object'){const x=lim(e.viajeroIni.x,4,96,NaN),y=lim(e.viajeroIni.y,11,97,NaN);
+    if(isFinite(x)&&isFinite(y))E.viajeroIni={x,y}}
+   return E})};
+ return{proyecto:migrar(p),avisos:av}}
+function abrirArchivoMundo(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+ if(f.size>60e6){aviso('✕ El archivo pesa más de 60 MB; no se abrió.');return}
+ const r=new FileReader();
+ r.onload=()=>{let res;
+  try{res=validarMundo(JSON.parse(r.result))}
+  catch(e){aviso('✕ No se pudo abrir «'+f.name+'»: '+(e instanceof SyntaxError?'no es un JSON válido':e.message));return}
+  snap();P=res.proyecto;escenaSel=0;nodoSel=0;viajero.iniciado=false;pdfAdjunto=null;
+  document.getElementById('nombreMundo').value=P.nombre;
+  const pi=document.getElementById('pdfInfo');if(pi)pi.textContent='';
+  sync();document.getElementById('dlgCargar').close();
+  const tot=P.escenas.reduce((s,e)=>s+e.nodos.length,0);
+  aviso('📄 Abierto «'+P.nombre+'»: '+P.escenas.length+' escena(s), '+tot+' nodos'+(res.avisos.length?'. Avisos: '+res.avisos.join(' · '):'')+' (Ctrl+Z para volver al anterior)')};
+ r.onerror=()=>aviso('✕ No se pudo leer el archivo');
+ r.readAsText(f)}
 function nuevoProyecto(){
  if(!confirm('¿Crear un mundo nuevo? El actual se descarta (puedes recuperarlo con Ctrl+Z).'))return;
  snap();P=proyectoBase();P.nombre='Nuevo Mundo';P.escenas=[{fondoImg:null,nodos:[]}];

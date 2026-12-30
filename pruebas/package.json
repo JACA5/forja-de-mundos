@@ -1,0 +1,7 @@
+{
+  "name": "forja-de-mundos-pruebas",
+  "private": true,
+  "description": "Pruebas del editor en un navegador simulado (jsdom). No forma parte del sitio publicado.",
+  "scripts": { "test": "node archivo-mundo.test.js" },
+  "devDependencies": { "jsdom": "^24.1.3" }
+}

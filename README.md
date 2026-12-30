@@ -41,3 +41,14 @@ o hacer push a `main` si el proyecto tiene auto-deploy configurado en Vercel.
 2. **Nodos**: agregar nodos manualmente o dejar que la IA los ubique sobre el fondo (🔍).
 3. **⚡ IA**: adjuntar un PDF o pegar texto fuente y generar el mundo completo (escenas, nodos, contenido).
 4. **Presentar**: modo fullscreen navegable; **Exportar HTML** genera un archivo standalone con todo incluido (imágenes/video en base64).
+5. **Archivo de mundo**: en **📂 Abrir** se descarga el mundo como `.forja.json` o se abre uno guardado o preparado por el Generador de Presentaciones. Formato y reglas en [FORMATO.md](FORMATO.md).
+
+## Pruebas
+
+```bash
+cd pruebas
+npm install
+npm test
+```
+
+Corren el editor en un navegador simulado (jsdom) y prueban descargar y abrir mundos, incluidos archivos dañados o con contenido no permitido.
